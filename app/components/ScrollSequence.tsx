@@ -16,7 +16,7 @@ const DESKTOP_LERP = 0.16;
 const MOBILE_LERP = 0.22;
 
 // Background color matching the studio backdrop of the camera frames
-const CANVAS_BG = "#e5e6e6";
+const CANVAS_BG = "#e1e2e2";
 
 // Build the path for a 1-based frame index: /frames/ezgif-frame-001.jpg ... 096.jpg
 const getFrameSrc = (frameNumber: number) =>
@@ -41,10 +41,10 @@ const getRangeOpacity = (
 };
 
 const NAV_ITEMS = [
-  { id: "overview", label: "Overview" },
-  { id: "philosophy", label: "Philosophy" },
-  { id: "craft", label: "Craft" },
-  { id: "specs", label: "Specs" },
+  { id: "overview", num: "01", label: "Overview", desc: "Exploded 3D sequence" },
+  { id: "philosophy", num: "02", label: "Philosophy", desc: "Pure mechanical design" },
+  { id: "craft", num: "03", label: "Craft", desc: "Brass, prism & barrel" },
+  { id: "specs", num: "04", label: "Specs", desc: "Full technical sheet" },
 ];
 
 type DecodedFrame = ImageBitmap | HTMLImageElement;
@@ -54,10 +54,12 @@ export default function ScrollSequence() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const progressBarRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
+  const brandIconRef = useRef<HTMLSpanElement>(null);
+  const navCapsuleRef = useRef<HTMLElement>(null);
+  const navPillRef = useRef<HTMLSpanElement>(null);
   const frameTextRef = useRef<HTMLSpanElement>(null);
 
   const heroOverlayRef = useRef<HTMLDivElement>(null);
-  const scrollHintRef = useRef<HTMLDivElement>(null);
   const callout1Ref = useRef<HTMLDivElement>(null);
   const callout2Ref = useRef<HTMLDivElement>(null);
   const callout3Ref = useRef<HTMLDivElement>(null);
@@ -68,6 +70,44 @@ export default function ScrollSequence() {
   const [isMobileView, setIsMobileView] = useState(false);
   const [activeNav, setActiveNav] = useState("overview");
   const [menuOpen, setMenuOpen] = useState(false);
+
+  // Smoothly slide the floating white pill indicator to the active nav item
+  useEffect(() => {
+    const capsule = navCapsuleRef.current;
+    const pill = navPillRef.current;
+    if (!capsule || !pill) return;
+
+    const updatePill = () => {
+      const activeLink = capsule.querySelector<HTMLAnchorElement>(
+        `a[data-nav="${activeNav}"]`
+      );
+      if (!activeLink) return;
+      pill.style.width = `${activeLink.offsetWidth}px`;
+      pill.style.transform = `translate3d(${activeLink.offsetLeft - 5}px, 0, 0)`;
+      pill.style.opacity = "1";
+    };
+
+    updatePill();
+    window.addEventListener("resize", updatePill, { passive: true });
+    return () => window.removeEventListener("resize", updatePill);
+  }, [activeNav]);
+
+  // Close sidebar on Escape and lock background scroll while open
+  useEffect(() => {
+    if (!menuOpen) {
+      document.body.style.overflow = "";
+      return;
+    }
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpen]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -135,7 +175,9 @@ export default function ScrollSequence() {
           drawH = canvasHeight;
           drawW = drawH * imgRatio;
         } else {
-          drawW = canvasWidth;
+          // Slightly zoom past raw contain width so the camera feels taller & bolder on portrait phones
+          const mobileZoom = 1.32;
+          drawW = canvasWidth * mobileZoom;
           drawH = drawW / imgRatio;
         }
       } else {
@@ -149,7 +191,10 @@ export default function ScrollSequence() {
       }
 
       drawX = (canvasWidth - drawW) * 0.5;
-      drawY = (canvasHeight - drawH) * 0.5;
+      // Nudge camera slightly higher on portrait phones for balanced framing above the bottom spec dock
+      drawY = useContain
+        ? (canvasHeight - drawH) * 0.49
+        : (canvasHeight - drawH) * 0.5;
     };
 
     // Cache scroll geometry once on mount/resize to eliminate getBoundingClientRect() thrashing on scroll
@@ -185,19 +230,50 @@ export default function ScrollSequence() {
       const frame = frames[index];
       if (!frame) return;
 
+      const isPortrait = canvasWidth / canvasHeight < 1.0;
+
       // In portrait "contain" mode, fill the studio gray backdrop so frame edges vanish seamlessly
-      if (canvasWidth / canvasHeight < 1.0) {
+      if (isPortrait) {
         ctx.fillStyle = CANVAS_BG;
         ctx.fillRect(0, 0, canvasWidth, canvasHeight);
       }
 
       ctx.drawImage(frame, drawX, drawY, drawW, drawH);
+
+      // In portrait mode the bottom-right corner of the 16:9 frame sits mid-screen (above the bottom dock),
+      // so cover the corner sparkle seamlessly with the clean studio floor strip directly to its left.
+      if (isPortrait) {
+        const fw =
+          frame instanceof HTMLImageElement ? frame.naturalWidth : frame.width;
+        const fh =
+          frame instanceof HTMLImageElement ? frame.naturalHeight : frame.height;
+        if (fw > 0 && fh > 0) {
+          // Sample a clean studio-gray strip well to the right of the camera body (x: 0.80..0.855)
+          ctx.drawImage(
+            frame,
+            fw * 0.8,
+            fh * 0.78,
+            fw * 0.055,
+            fh * 0.19,
+            drawX + drawW * 0.855,
+            drawY + drawH * 0.76,
+            drawW * 0.115,
+            drawH * 0.21
+          );
+        }
+      }
     };
 
     // Update header progress, live frame telemetry, and editorial overlays without React re-renders
     const updateOverlays = (progress: number, frameIdx: number) => {
       if (progressBarRef.current) {
         progressBarRef.current.style.transform = `scaleX(${progress})`;
+      }
+
+      if (brandIconRef.current) {
+        brandIconRef.current.style.transform = `rotate(${(
+          progress * 180
+        ).toFixed(1)}deg)`;
       }
 
       const scrolledNow = window.scrollY > 24;
@@ -222,11 +298,6 @@ export default function ScrollSequence() {
         heroOverlayRef.current.style.transform = `translate3d(0, ${(
           progress * -32
         ).toFixed(1)}px, 0)`;
-      }
-
-      if (scrollHintRef.current) {
-        const hintOpacity = 1 - Math.min(Math.max(progress / 0.08, 0), 1);
-        scrollHintRef.current.style.opacity = hintOpacity.toFixed(3);
       }
 
       if (callout1Ref.current) {
@@ -350,24 +421,23 @@ export default function ScrollSequence() {
     }
 
     // Active section observer for header nav capsule highlight
-    let navObserver: IntersectionObserver | null = null;
-    if ("IntersectionObserver" in window) {
-      navObserver = new IntersectionObserver(
-        (entries) => {
-          const visible = entries
-            .filter((entry) => entry.isIntersecting)
-            .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-          if (visible[0]?.target?.id) {
-            setActiveNav(visible[0].target.id);
-          }
-        },
-        { threshold: [0.2, 0.5], rootMargin: "-20% 0px -45% 0px" }
-      );
-      NAV_ITEMS.forEach((item) => {
+    const updateActiveNavFromScroll = () => {
+      const probeY = window.scrollY + window.innerHeight * 0.35;
+      let nextId = "overview";
+      for (const item of NAV_ITEMS) {
         const el = document.getElementById(item.id);
-        if (el) navObserver?.observe(el);
-      });
-    }
+        if (!el) continue;
+        if (probeY >= el.offsetTop) {
+          nextId = item.id;
+        }
+      }
+      setActiveNav(nextId);
+    };
+
+    window.addEventListener("scroll", updateActiveNavFromScroll, {
+      passive: true,
+    });
+    updateActiveNavFromScroll();
 
     resizeCanvas();
 
@@ -472,8 +542,8 @@ export default function ScrollSequence() {
       }
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("scroll", updateActiveNavFromScroll);
       revealObserver?.disconnect();
-      navObserver?.disconnect();
 
       // Release decoded GPU bitmaps on unmount
       frames.forEach((frame) => {
@@ -495,7 +565,11 @@ export default function ScrollSequence() {
       {/* Premium full-width header */}
       <header ref={headerRef} className="site-header">
         <a href="#overview" className="brand" aria-label="Kronos M-1 Home">
-          <span className="brand-icon-wrap" aria-hidden="true">
+          <span
+            ref={brandIconRef}
+            className="brand-icon-wrap"
+            aria-hidden="true"
+          >
             <svg
               className="brand-mark"
               viewBox="0 0 24 24"
@@ -514,10 +588,16 @@ export default function ScrollSequence() {
           </span>
         </a>
 
-        <nav className="nav-capsule" aria-label="Primary navigation">
+        <nav
+          ref={navCapsuleRef}
+          className="nav-capsule"
+          aria-label="Primary navigation"
+        >
+          <span ref={navPillRef} className="nav-pill-indicator" aria-hidden="true" />
           {NAV_ITEMS.map((item) => (
             <a
               key={item.id}
+              data-nav={item.id}
               href={`#${item.id}`}
               className={activeNav === item.id ? "active" : undefined}
             >
@@ -551,36 +631,14 @@ export default function ScrollSequence() {
 
           <button
             type="button"
-            className="mobile-menu-btn"
+            className={`mobile-menu-btn${menuOpen ? " is-open" : ""}`}
             aria-label={menuOpen ? "Close menu" : "Open menu"}
             aria-expanded={menuOpen}
+            aria-controls="site-sidebar"
             onClick={() => setMenuOpen((prev) => !prev)}
           >
-            {menuOpen ? (
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-              >
-                <path d="M18 6L6 18M6 6l12 12" />
-              </svg>
-            ) : (
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-              >
-                <path d="M4 7h16M4 12h16M4 17h16" />
-              </svg>
-            )}
+            <span className="menu-line line-top" aria-hidden="true" />
+            <span className="menu-line line-bottom" aria-hidden="true" />
           </button>
         </div>
 
@@ -589,32 +647,133 @@ export default function ScrollSequence() {
         </div>
       </header>
 
-      {/* Mobile slide-down navigation drawer */}
-      {menuOpen && (
-        <div
-          className="mobile-nav-drawer"
-          role="dialog"
-          aria-label="Mobile navigation"
-        >
+      {/* Dim backdrop behind sidebar */}
+      <div
+        className={`sidebar-backdrop${menuOpen ? " is-open" : ""}`}
+        aria-hidden="true"
+        onClick={() => setMenuOpen(false)}
+      />
+
+      {/* Full-height luxury slide-in sidebar drawer */}
+      <aside
+        id="site-sidebar"
+        className={`site-sidebar${menuOpen ? " is-open" : ""}`}
+        aria-label="Site navigation"
+        aria-hidden={!menuOpen}
+      >
+        <div className="sidebar-header">
+          <div className="brand">
+            <span className="brand-icon-wrap" aria-hidden="true">
+              <svg
+                className="brand-mark"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+              >
+                <circle cx="12" cy="12" r="8.5" />
+                <circle cx="12" cy="12" r="3" />
+                <path
+                  d="M12 3.5v5.5M20.5 12H15M12 20.5V15M3.5 12H9"
+                  opacity="0.6"
+                />
+              </svg>
+            </span>
+            <span className="brand-text">
+              <span className="brand-name">KRONOS</span>
+              <span className="brand-sub">M-1 · Series IV</span>
+            </span>
+          </div>
+
+          <button
+            type="button"
+            className="sidebar-close-btn"
+            aria-label="Close navigation menu"
+            onClick={() => setMenuOpen(false)}
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
+              <path d="M18 6L6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <nav className="sidebar-nav" aria-label="Sidebar navigation">
           {NAV_ITEMS.map((item) => (
             <a
               key={item.id}
               href={`#${item.id}`}
-              className={activeNav === item.id ? "active" : undefined}
+              className={`sidebar-link${
+                activeNav === item.id ? " active" : ""
+              }`}
               onClick={() => setMenuOpen(false)}
             >
-              {item.label}
+              <span className="sidebar-link-num">{item.num}</span>
+              <span className="sidebar-link-copy">
+                <span className="sidebar-link-label">{item.label}</span>
+                <span className="sidebar-link-desc">{item.desc}</span>
+              </span>
+              <svg
+                className="sidebar-link-arrow"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M5 12h14M13 5l7 7-7 7" />
+              </svg>
             </a>
           ))}
-          <a
-            href="#reserve"
-            className="mobile-nav-cta"
-            onClick={() => setMenuOpen(false)}
-          >
-            Reserve Kronos M-1
-          </a>
+        </nav>
+
+        <div className="sidebar-footer">
+          <div className="sidebar-reserve-card">
+            <span className="sidebar-card-eyebrow">
+              First Production Run · 500 Units
+            </span>
+            <div className="sidebar-card-price">
+              $1,890 <span>USD · Kit</span>
+            </div>
+            <a
+              href="#reserve"
+              className="sidebar-reserve-btn"
+              onClick={() => setMenuOpen(false)}
+            >
+              <span>Reserve Kronos M-1</span>
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M5 12h14M13 5l7 7-7 7" />
+              </svg>
+            </a>
+          </div>
+
+          <div className="sidebar-meta">
+            <span>Precision Mechanical Optics</span>
+            <span>Series IV · 2026</span>
+          </div>
         </div>
-      )}
+      </aside>
 
       {/* Full-bleed sticky scroll-linked canvas sequence */}
       <section
@@ -665,9 +824,20 @@ export default function ScrollSequence() {
                 </p>
               </div>
 
-              <div ref={scrollHintRef} className="scroll-hint">
-                <span>Scroll to explore</span>
-                <span className="scroll-hint-track" aria-hidden="true" />
+              {/* Solid white corner plaque pinned across all frames to cover the bottom-right corner cleanly */}
+              <div className="corner-plaque">
+                <div className="corner-plaque-eyebrow">
+                  <span className="corner-plaque-dot" aria-hidden="true" />
+                  <span>Series IV · Mechanical</span>
+                </div>
+                <div className="corner-plaque-title">50mm f/1.4</div>
+                <div className="corner-plaque-meta">
+                  <span>142 parts · Zero batteries</span>
+                  <span className="corner-plaque-scroll">
+                    Scroll
+                    <span className="scroll-hint-track" aria-hidden="true" />
+                  </span>
+                </div>
               </div>
 
               <div

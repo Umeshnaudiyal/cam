@@ -19,29 +19,73 @@ export default function HomePage() {
       {/* Manifesto / Philosophy Band */}
       <section id="philosophy" className="manifesto-section">
         <div className="manifesto-inner">
-          <span className="eyebrow reveal">Design Philosophy</span>
-          <p className="manifesto-quote reveal reveal-delay-1">
-            Built without firmware, menus, or planned obsolescence.{" "}
-            <span>
-              Just tensioned brass, ground glass, and the unmistakable sound of
-              a mechanical shutter.
-            </span>
-          </p>
+          <div className="manifesto-top reveal">
+            <div>
+              <span className="eyebrow">Design Philosophy</span>
+              <p className="manifesto-quote">
+                Built without firmware, menus, or planned obsolescence.{" "}
+                <span>
+                  Just tensioned brass, ground glass, and a mechanical shutter.
+                </span>
+              </p>
+            </div>
+          </div>
+
+          {/* Editorial 3-frame gallery (zero extra downloads, subtle crop hides corner mark) */}
+          <div className="manifesto-gallery reveal reveal-delay-1">
+            <figure className="gallery-card gallery-card-main">
+              <img
+                src="/frames/ezgif-frame-001.jpg"
+                alt="Assembled Kronos M-1 mechanical 35mm SLR camera"
+                loading="lazy"
+              />
+              <figcaption className="gallery-caption">
+                <span className="gallery-tag">01 · Assembled</span>
+                <strong>Balanced full-metal silhouette</strong>
+              </figcaption>
+            </figure>
+
+            <div className="gallery-side">
+              <figure className="gallery-card">
+                <img
+                  src="/frames/ezgif-frame-048.jpg"
+                  alt="Kronos M-1 mid-disassembly showing internal prism and brass gears"
+                  loading="lazy"
+                />
+                <figcaption className="gallery-caption">
+                  <span className="gallery-tag">02 · Internal</span>
+                  <strong>Exposed brass timing train</strong>
+                </figcaption>
+              </figure>
+
+              <figure className="gallery-card">
+                <img
+                  src="/frames/ezgif-frame-096.jpg"
+                  alt="Fully exploded view of Kronos M-1 camera components"
+                  loading="lazy"
+                />
+                <figcaption className="gallery-caption">
+                  <span className="gallery-tag">03 · Exploded</span>
+                  <strong>Serviceable down to every spring</strong>
+                </figcaption>
+              </figure>
+            </div>
+          </div>
 
           <div className="manifesto-stats">
-            <div className="reveal">
+            <div className="mini-stat reveal">
               <div className="mini-stat-value">142</div>
               <div className="mini-stat-label">Hand-assembled components</div>
             </div>
-            <div className="reveal reveal-delay-1">
+            <div className="mini-stat reveal reveal-delay-1">
               <div className="mini-stat-value">0</div>
               <div className="mini-stat-label">Batteries required to shoot</div>
             </div>
-            <div className="reveal reveal-delay-2">
+            <div className="mini-stat reveal reveal-delay-2">
               <div className="mini-stat-value">2 µm</div>
               <div className="mini-stat-label">Gear machining tolerance</div>
             </div>
-            <div className="reveal reveal-delay-3">
+            <div className="mini-stat reveal reveal-delay-3">
               <div className="mini-stat-value">500</div>
               <div className="mini-stat-label">Numbered first-edition units</div>
             </div>
@@ -65,21 +109,28 @@ export default function HomePage() {
 
           <div className="craft-grid">
             <article className="craft-card reveal">
-              <div className="craft-card-top">
-                <span className="craft-num">01 / ESCAPEMENT</span>
-                <svg
-                  className="craft-icon"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  aria-hidden="true"
-                >
-                  <circle cx="12" cy="12" r="8" />
-                  <path d="M12 7v5l3 2" />
-                </svg>
+              <div className="craft-media">
+                <img
+                  src="/frames/ezgif-frame-040.jpg"
+                  alt="Kronos M-1 internal brass escapement mechanism"
+                  loading="lazy"
+                />
               </div>
-              <div>
+              <div className="craft-card-body">
+                <div className="craft-card-top">
+                  <span className="craft-num">01 / ESCAPEMENT</span>
+                  <svg
+                    className="craft-icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="12" r="8" />
+                    <path d="M12 7v5l3 2" />
+                  </svg>
+                </div>
                 <h3>Brass Timing Train</h3>
                 <p>
                   Cut from solid C360 brass and dry-lubricated for consistent
@@ -89,20 +140,27 @@ export default function HomePage() {
             </article>
 
             <article className="craft-card reveal reveal-delay-1">
-              <div className="craft-card-top">
-                <span className="craft-num">02 / PRISM</span>
-                <svg
-                  className="craft-icon"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  aria-hidden="true"
-                >
-                  <polygon points="12 3 21 19 3 19" />
-                </svg>
+              <div className="craft-media">
+                <img
+                  src="/frames/ezgif-frame-062.jpg"
+                  alt="Kronos M-1 silver-coated optical glass pentaprism"
+                  loading="lazy"
+                />
               </div>
-              <div>
+              <div className="craft-card-body">
+                <div className="craft-card-top">
+                  <span className="craft-num">02 / PRISM</span>
+                  <svg
+                    className="craft-icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    aria-hidden="true"
+                  >
+                    <polygon points="12 3 21 19 3 19" />
+                  </svg>
+                </div>
                 <h3>Silver-Coated Optics</h3>
                 <p>
                   High-index optical glass pentaprism paired with a split-image
@@ -112,21 +170,28 @@ export default function HomePage() {
             </article>
 
             <article className="craft-card reveal reveal-delay-2">
-              <div className="craft-card-top">
-                <span className="craft-num">03 / BARREL</span>
-                <svg
-                  className="craft-icon"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  aria-hidden="true"
-                >
-                  <circle cx="12" cy="12" r="9" />
-                  <circle cx="12" cy="12" r="4.5" />
-                </svg>
+              <div className="craft-media">
+                <img
+                  src="/frames/ezgif-frame-084.jpg"
+                  alt="Kronos M-1 anodized lens barrel and aperture assembly"
+                  loading="lazy"
+                />
               </div>
-              <div>
+              <div className="craft-card-body">
+                <div className="craft-card-top">
+                  <span className="craft-num">03 / BARREL</span>
+                  <svg
+                    className="craft-icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="12" r="9" />
+                    <circle cx="12" cy="12" r="4.5" />
+                  </svg>
+                </div>
                 <h3>Damped Helicoid Focus</h3>
                 <p>
                   Precision-threaded anodized aluminum barrel with a 180° focus
@@ -193,36 +258,43 @@ export default function HomePage() {
       {/* Reservation Call to Action */}
       <section id="reserve" className="reserve-section">
         <div className="reserve-inner reveal">
+          <div className="reserve-media">
+            <img
+              src="/frames/ezgif-frame-012.jpg"
+              alt="Kronos M-1 Kit with 50mm f/1.4 lens"
+              loading="lazy"
+            />
+          </div>
+
           <div className="reserve-copy">
             <span className="eyebrow eyebrow-dark">First Production Run</span>
             <h2>Reserve your numbered Kronos M-1.</h2>
             <p>
-              Each camera is individually assembled, optically collimated, and
-              signed by its builder before leaving the studio. Includes the 50mm
-              f/1.4 lens, braided leather strap, and lifetime mechanical checkup.
+              Individually assembled, optically collimated, and signed by its
+              builder. Includes the 50mm f/1.4 lens, braided leather strap, and
+              lifetime mechanical checkup.
             </p>
-          </div>
-
-          <div className="reserve-actions">
-            <div className="reserve-price">
-              $1,890 <span>USD · Kit</span>
+            <div className="reserve-actions">
+              <div className="reserve-price">
+                $1,890 <span>USD · Kit</span>
+              </div>
+              <a href="#overview" className="reserve-btn">
+                <span>Join Allocation List</span>
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14M13 5l7 7-7 7" />
+                </svg>
+              </a>
             </div>
-            <a href="#overview" className="reserve-btn">
-              <span>Join Allocation List</span>
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M5 12h14M13 5l7 7-7 7" />
-              </svg>
-            </a>
           </div>
         </div>
       </section>
@@ -232,11 +304,37 @@ export default function HomePage() {
         <div className="footer-inner">
           <div className="footer-grid">
             <div>
-              <div className="footer-brand">KRONOS</div>
+              <div className="footer-brand-row">
+                <span className="footer-brand-icon" aria-hidden="true">
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                  >
+                    <circle cx="12" cy="12" r="8.5" />
+                    <circle cx="12" cy="12" r="3" />
+                    <path
+                      d="M12 3.5v5.5M20.5 12H15M12 20.5V15M3.5 12H9"
+                      opacity="0.6"
+                    />
+                  </svg>
+                </span>
+                <div>
+                  <div className="footer-brand">KRONOS</div>
+                  <div className="footer-brand-sub">M-1 · Series IV</div>
+                </div>
+              </div>
               <p className="footer-tagline">
-                Independent optical instrument makers dedicated to enduring
-                mechanical 35mm photography.
+                Independent optical instrument makers dedicated to enduring,
+                fully serviceable mechanical 35mm photography.
               </p>
+              <span className="footer-status-pill">
+                <span className="footer-status-dot" aria-hidden="true" />
+                First Run · 500 Numbered Units
+              </span>
             </div>
 
             <div className="footer-col">
@@ -267,27 +365,57 @@ export default function HomePage() {
                   <a href="#craft">Pentaprism System</a>
                 </li>
                 <li>
-                  <a href="#craft">Shutter Service</a>
+                  <a href="#craft">Brass Escapement</a>
+                </li>
+                <li>
+                  <a href="#reserve">Allocation List</a>
                 </li>
               </ul>
             </div>
 
             <div className="footer-col">
-              <h4>Studio</h4>
-              <ul>
-                <li>
-                  <a href="#reserve">Allocation List</a>
-                </li>
-                <li>
-                  <a href="#overview">Back to Top</a>
-                </li>
-              </ul>
+              <h4>Dispatch</h4>
+              <p className="footer-news-text">
+                Receive production notes and early access when Series IV
+                allocation opens.
+              </p>
+              <form className="footer-form" action="#reserve">
+                <input
+                  type="email"
+                  className="footer-input"
+                  placeholder="you@domain.com"
+                  aria-label="Email address for allocation updates"
+                />
+                <button type="submit" className="footer-submit">
+                  Notify Me
+                </button>
+              </form>
             </div>
           </div>
 
           <div className="footer-bottom">
             <span>© 2026 Kronos Optical Instruments. All rights reserved.</span>
-            <span>Series IV · Mechanical 35mm SLR</span>
+            <div className="footer-legal">
+              <a href="#specs">Warranty</a>
+              <a href="#craft">Service</a>
+              <a href="#reserve">Privacy</a>
+            </div>
+            <a href="#overview" className="footer-top-link">
+              <span>Back to top</span>
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 19V5M5 12l7-7 7 7" />
+              </svg>
+            </a>
           </div>
         </div>
       </footer>
