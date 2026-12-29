@@ -2,14 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 
-const TOTAL_FRAMES = 96;
+const DESKTOP_TOTAL_FRAMES = 96;
+const MOBILE_TOTAL_FRAMES = 300;
 const MOBILE_BREAKPOINT = 768;
 
 // Height of the tall scroll track.
 // Higher value (e.g. "600vh") = slower, more granular animation.
 // Lower value (e.g. "250vh") = faster animation.
 const DESKTOP_SCROLL_HEIGHT = "400vh";
-const MOBILE_SCROLL_HEIGHT = "280vh";
+const MOBILE_SCROLL_HEIGHT = "360vh";
 
 // Exponential damping factor for smooth wheel/touch scrolling
 const DESKTOP_LERP = 0.16;
@@ -18,9 +19,13 @@ const MOBILE_LERP = 0.22;
 // Background color matching the studio backdrop of the camera frames
 const CANVAS_BG = "#e1e2e2";
 
-// Build the path for a 1-based frame index: /frames/ezgif-frame-001.jpg ... 096.jpg
-const getFrameSrc = (frameNumber: number) =>
-  `/frames/ezgif-frame-${String(frameNumber).padStart(3, "0")}.jpg`;
+// Build the path for a 1-based frame index:
+// - Mobile (< 768px): lightweight WebP frames in /frames-mobile/frame_0001.webp ... 0096.webp
+// - Desktop: full JPEG frames in /frames/ezgif-frame-001.jpg ... 096.jpg
+const getFrameSrc = (frameNumber: number, isMobile: boolean) =>
+  isMobile
+    ? `/frames-mobile/frame_${String(frameNumber).padStart(4, "0")}.webp`
+    : `/frames/ezgif-frame-${String(frameNumber).padStart(3, "0")}.jpg`;
 
 // Compute smooth 0..1 opacity for a caption visible between [fadeInStart, fadeOutEnd]
 const getRangeOpacity = (
@@ -60,6 +65,7 @@ export default function ScrollSequence() {
   const frameTextRef = useRef<HTMLSpanElement>(null);
 
   const heroOverlayRef = useRef<HTMLDivElement>(null);
+  const mobileHeroRef = useRef<HTMLDivElement>(null);
   const callout1Ref = useRef<HTMLDivElement>(null);
   const callout2Ref = useRef<HTMLDivElement>(null);
   const callout3Ref = useRef<HTMLDivElement>(null);
@@ -145,10 +151,11 @@ export default function ScrollSequence() {
     ).matches;
     setIsReducedMotion(prefersReducedMotion);
 
-    // On viewports under 768px, load every 2nd frame to save memory and bandwidth
+    // On viewports under 768px, use the dedicated 300-frame vertical WebP sequence (every 3rd frame = 100 frames)
     const isMobile = window.innerWidth < MOBILE_BREAKPOINT;
     setIsMobileView(isMobile);
-    const frameStep = isMobile ? 2 : 1;
+    const totalFrames = isMobile ? MOBILE_TOTAL_FRAMES : DESKTOP_TOTAL_FRAMES;
+    const frameStep = isMobile ? 3 : 1;
     const lerpFactor = isMobile ? MOBILE_LERP : DESKTOP_LERP;
 
     // Build the exact list of frame numbers to preload
@@ -156,45 +163,27 @@ export default function ScrollSequence() {
     if (prefersReducedMotion) {
       frameNumbers.push(1);
     } else {
-      for (let i = 1; i <= TOTAL_FRAMES; i += frameStep) {
+      for (let i = 1; i <= totalFrames; i += frameStep) {
         frameNumbers.push(i);
       }
     }
 
     const frames: DecodedFrame[] = new Array(frameNumbers.length);
 
-    // Cache scaling geometry once on resize instead of recomputing every frame.
-    // Landscape/desktop uses edge-to-edge "cover"; portrait mobile uses seamless "contain"
-    // so the camera never gets cropped off the sides of narrow phone screens.
+    // Cache edge-to-edge "cover" scaling geometry once on resize so the canvas fills 100%
+    // of both desktop and mobile viewports full-screen with zero seam bars.
     const updateDrawBounds = () => {
       const canvasRatio = canvasWidth / canvasHeight;
-      const useContain = canvasRatio < 1.0;
-
-      if (useContain) {
-        if (canvasRatio > imgRatio) {
-          drawH = canvasHeight;
-          drawW = drawH * imgRatio;
-        } else {
-          // Slightly zoom past raw contain width so the camera feels taller & bolder on portrait phones
-          const mobileZoom = 1.32;
-          drawW = canvasWidth * mobileZoom;
-          drawH = drawW / imgRatio;
-        }
+      if (canvasRatio > imgRatio) {
+        drawW = canvasWidth;
+        drawH = drawW / imgRatio;
       } else {
-        if (canvasRatio > imgRatio) {
-          drawW = canvasWidth;
-          drawH = drawW / imgRatio;
-        } else {
-          drawH = canvasHeight;
-          drawW = drawH * imgRatio;
-        }
+        drawH = canvasHeight;
+        drawW = drawH * imgRatio;
       }
 
       drawX = (canvasWidth - drawW) * 0.5;
-      // Nudge camera slightly higher on portrait phones for balanced framing above the bottom spec dock
-      drawY = useContain
-        ? (canvasHeight - drawH) * 0.49
-        : (canvasHeight - drawH) * 0.5;
+      drawY = (canvasHeight - drawH) * 0.5;
     };
 
     // Cache scroll geometry once on mount/resize to eliminate getBoundingClientRect() thrashing on scroll
@@ -225,43 +214,11 @@ export default function ScrollSequence() {
       measureContainer();
     };
 
-    // Pure GPU blit using pre-decoded ImageBitmap + precomputed draw bounds
+    // Pure GPU blit using pre-decoded ImageBitmap + precomputed full-screen cover bounds
     const drawFrame = (index: number) => {
       const frame = frames[index];
       if (!frame) return;
-
-      const isPortrait = canvasWidth / canvasHeight < 1.0;
-
-      // In portrait "contain" mode, fill the studio gray backdrop so frame edges vanish seamlessly
-      if (isPortrait) {
-        ctx.fillStyle = CANVAS_BG;
-        ctx.fillRect(0, 0, canvasWidth, canvasHeight);
-      }
-
       ctx.drawImage(frame, drawX, drawY, drawW, drawH);
-
-      // In portrait mode the bottom-right corner of the 16:9 frame sits mid-screen (above the bottom dock),
-      // so cover the corner sparkle seamlessly with the clean studio floor strip directly to its left.
-      if (isPortrait) {
-        const fw =
-          frame instanceof HTMLImageElement ? frame.naturalWidth : frame.width;
-        const fh =
-          frame instanceof HTMLImageElement ? frame.naturalHeight : frame.height;
-        if (fw > 0 && fh > 0) {
-          // Sample a clean studio-gray strip well to the right of the camera body (x: 0.80..0.855)
-          ctx.drawImage(
-            frame,
-            fw * 0.8,
-            fh * 0.78,
-            fw * 0.055,
-            fh * 0.19,
-            drawX + drawW * 0.855,
-            drawY + drawH * 0.76,
-            drawW * 0.115,
-            drawH * 0.21
-          );
-        }
-      }
     };
 
     // Update header progress, live frame telemetry, and editorial overlays without React re-renders
@@ -288,7 +245,7 @@ export default function ScrollSequence() {
         frameTextRef.current.textContent = `FRM ${String(displayNum).padStart(
           3,
           "0"
-        )} / ${String(TOTAL_FRAMES).padStart(3, "0")}`;
+        )} / ${String(totalFrames).padStart(3, "0")}`;
       }
 
       if (heroOverlayRef.current) {
@@ -297,6 +254,14 @@ export default function ScrollSequence() {
         heroOverlayRef.current.style.opacity = heroOpacity.toFixed(3);
         heroOverlayRef.current.style.transform = `translate3d(0, ${(
           progress * -32
+        ).toFixed(1)}px, 0)`;
+      }
+
+      if (mobileHeroRef.current) {
+        const mOpacity = 1 - Math.min(Math.max((progress - 0.02) / 0.09, 0), 1);
+        mobileHeroRef.current.style.opacity = mOpacity.toFixed(3);
+        mobileHeroRef.current.style.transform = `translate3d(0, ${(
+          progress * 18
         ).toFixed(1)}px, 0)`;
       }
 
@@ -441,15 +406,13 @@ export default function ScrollSequence() {
 
     resizeCanvas();
 
-    // Target decode width for mobile bitmaps (huge VRAM savings on phones!)
-    const targetBitmapWidth = isMobile
-      ? Math.min(Math.round(window.innerWidth * 1.5), 960)
-      : undefined;
+    // Mobile frames are already compact vertical WebPs (~35-45 KB), decode natively without downscaling blur
+    const targetBitmapWidth = undefined;
 
     let loadedCount = 0;
 
     const loadSingleFrame = async (frameNum: number, idx: number) => {
-      const src = getFrameSrc(frameNum);
+      const src = getFrameSrc(frameNum, isMobile);
       try {
         if (typeof window.createImageBitmap === "function") {
           const res = await fetch(src);
@@ -783,7 +746,7 @@ export default function ScrollSequence() {
           position: "relative",
           height: sectionHeight,
           width: "100%",
-          backgroundColor: CANVAS_BG,
+          backgroundColor: isMobileView ? "#000000" : CANVAS_BG,
         }}
         aria-label="Scroll-linked camera animation"
       >
@@ -794,7 +757,7 @@ export default function ScrollSequence() {
             height: "100svh",
             width: "100%",
             overflow: "hidden",
-            backgroundColor: CANVAS_BG,
+            backgroundColor: isMobileView ? "#000000" : CANVAS_BG,
           }}
         >
           <canvas
@@ -810,8 +773,42 @@ export default function ScrollSequence() {
             }}
           />
 
-          {/* Scroll-synced editorial overlays */}
-          {isReady && (
+          {/* Minimal dark hero data overlay on mobile opening frame (fades out immediately on scroll) */}
+          {isReady && isMobileView && (
+            <div ref={mobileHeroRef} className="mobile-hero-data">
+              <div className="mobile-hero-top">
+                <span className="mobile-hero-badge">
+                  Series IV · Mechanical 35mm
+                </span>
+                <h1 className="mobile-hero-title">Kronos M-1.</h1>
+              </div>
+
+              <div className="mobile-hero-bottom">
+                <div className="mobile-spec-pill">
+                  <div>
+                    <strong>1/1000s</strong>
+                    <span>Shutter</span>
+                  </div>
+                  <i aria-hidden="true" />
+                  <div>
+                    <strong>50mm f/1.4</strong>
+                    <span>Optics</span>
+                  </div>
+                  <i aria-hidden="true" />
+                  <div>
+                    <strong>540 g</strong>
+                    <span>Chassis</span>
+                  </div>
+                </div>
+                <span className="mobile-scroll-cue">
+                  Scroll to disassemble ↓
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Scroll-synced editorial overlays (desktop only; mobile vertical frames have built-in typography) */}
+          {isReady && !isMobileView && (
             <div className="story-overlay">
               <div ref={heroOverlayRef} className="story-hero">
                 <span className="hero-badge">
@@ -822,6 +819,43 @@ export default function ScrollSequence() {
                   Precision brass gearing, optical pentaprism glass, and zero
                   plastic compromises—disassembled smoothly as you scroll.
                 </p>
+
+                <div className="hero-metrics">
+                  <div>
+                    <strong>1/1000s</strong>
+                    <span>Mech. Shutter</span>
+                  </div>
+                  <div>
+                    <strong>50mm f/1.4</strong>
+                    <span>Prime Optics</span>
+                  </div>
+                  <div>
+                    <strong>540 g</strong>
+                    <span>Alloy Chassis</span>
+                  </div>
+                </div>
+
+                <div className="hero-actions">
+                  <a href="#specs" className="hero-btn-primary">
+                    <span>Explore Specs</span>
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M5 12h14M13 5l7 7-7 7" />
+                    </svg>
+                  </a>
+                  <a href="#craft" className="hero-btn-secondary">
+                    Inside the Body
+                  </a>
+                </div>
               </div>
 
               {/* Solid white corner plaque pinned across all frames to cover the bottom-right corner cleanly */}
@@ -894,15 +928,17 @@ export default function ScrollSequence() {
                 alignItems: "center",
                 justifyContent: "center",
                 gap: "14px",
-                backgroundColor: CANVAS_BG,
-                color: "#111111",
+                backgroundColor: isMobileView ? "#050506" : CANVAS_BG,
+                color: isMobileView ? "#f4f4f2" : "#111111",
               }}
             >
               <div
                 style={{
                   width: "200px",
                   height: "2px",
-                  backgroundColor: "rgba(17, 17, 17, 0.14)",
+                  backgroundColor: isMobileView
+                    ? "rgba(255, 255, 255, 0.16)"
+                    : "rgba(17, 17, 17, 0.14)",
                   borderRadius: "999px",
                   overflow: "hidden",
                 }}
@@ -911,7 +947,7 @@ export default function ScrollSequence() {
                   style={{
                     width: `${loadProgress}%`,
                     height: "100%",
-                    backgroundColor: "#111111",
+                    backgroundColor: isMobileView ? "#ffffff" : "#111111",
                     transition: "width 0.15s ease-out",
                   }}
                 />
@@ -922,7 +958,7 @@ export default function ScrollSequence() {
                   fontWeight: 600,
                   letterSpacing: "0.14em",
                   textTransform: "uppercase",
-                  color: "#585b5c",
+                  color: isMobileView ? "#a0a4a8" : "#585b5c",
                 }}
               >
                 Preparing Optics · {loadProgress}%
